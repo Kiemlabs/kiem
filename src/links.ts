@@ -112,11 +112,17 @@ export function traceLinks(
           const owner = attr('form') ?? form
           if (owner && submit) controls.push({ button: el, owner })
         }
-        if (tag === 'img' || (tag === 'source' && 'tagName' in parent && parent.tagName === 'picture')) {
-          for (const candidate of candidates(attr('srcset') ?? ''))
-            refs.push({ value: candidate, ...position(el, 'srcset') })
+        const image = tag === 'img' || (tag === 'source' && 'tagName' in parent && parent.tagName === 'picture')
+        const preload = tag === 'link' && attr('as')?.toLowerCase() === 'image' &&
+          attr('rel')?.toLowerCase().split(/\s+/).includes('preload')
+        if (image || preload) {
+          const key = image ? 'srcset' : 'imagesrcset'
+          for (const candidate of candidates(attr(key) ?? ''))
+            refs.push({ value: candidate, ...position(el, key) })
         }
-        if (tag === 'meta' && attr('property')?.toLowerCase() === 'og:image' && attr('content'))
+        if (tag === 'video' && attr('poster'))
+          refs.push({ value: attr('poster')!, ...position(el, 'poster') })
+        if (tag === 'meta' && /^og:image(:url)?$/i.test(attr('property')?.trim() ?? '') && attr('content'))
           refs.push({ value: attr('content')!, ...position(el, 'content') })
         visit(el, tag === 'form' ? el : form, inactive)
       }

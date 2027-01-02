@@ -160,3 +160,23 @@ test('check every Open Graph image including alternate og:image:url values', t =
   assert.deepEqual(warnings.map(d => d.code), ['SEO_INVALID_OG_IMAGE', 'SEO_INVALID_OG_IMAGE'])
   assert.ok(warnings[0].line < warnings[1].line)
 })
+
+test('trace local Open Graph aliases, responsive image preloads and video posters', t => {
+  const { write, check } = project(t)
+  write('kiem.config.json', '{"site":"https://example.test"}')
+  const head = metadata('Film', '/').replace('og:image', 'og:image:url') + `
+    <link rel="preload" as="image" imagesrcset="/a.webp 640w, /b.webp 1280w, https://cdn.test/c.webp 1920w">
+    <link rel="preload" as="font" href="/font.woff2" imagesrcset="/unused.webp 1x">`
+  write('src/pages/index.kiem', document(head).replace('</body>', '<video src="/film.mp4" poster="/cover.jpg"></video></body>'))
+  write('public/font.woff2', '')
+  write('public/film.mp4', '')
+  const args = ['--links', '--seo', '--deny-warnings']
+  const missing = ['share.png', 'a.webp', 'b.webp', 'cover.jpg']
+  const errors = check(1, ...args)
+  assert.equal(errors.length, missing.length)
+  for (const name of missing) {
+    assert.ok(errors.some(d => d.code === 'BROKEN_LINK' && d.message.includes('/' + name)))
+    write('public/' + name, '')
+  }
+  assert.deepEqual(check(0, ...args), [])
+})
